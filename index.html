@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Платформа Коротких Видео</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: #000;
+            color: #fff;
+            font-family: Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Основной контейнер ленты */
+        .video-container {
+            width: 100%;
+            max-width: 450px;
+            height: 100vh;
+            background-color: #000;
+            position: relative;
+            overflow-y: scroll;
+            scroll-snap-type: y mandatory;
+            scrollbar-width: none; /* Скрытие скроллбара для Firefox */
+        }
+
+        .video-container::-webkit-scrollbar {
+            display: none; /* Скрытие скроллбара для Chrome/Safari */
+        }
+
+        /* Секция одного видео (на весь экран) */
+        .video-card {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            scroll-snap-align: start;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        /* Боковая панель с кнопками (Лайк, Комменты, Поделиться) */
+        .side-bar {
+            position: absolute;
+            bottom: 80px;
+            right: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            z-index: 10;
+        }
+
+        .action-btn {
+            background: rgba(0, 0, 0, 0.5);
+            border: none;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            color: white;
+            font-size: 20px;
+            transition: transform 0.2s;
+        }
+
+        .action-btn:active {
+            transform: scale(0.9);
+        }
+
+        .action-btn.liked {
+            color: #ff3b5c; /* Цвет лайка в стиле TikTok */
+        }
+
+        /* Информационная панель (Автор, описание) */
+        .video-info {
+            position: absolute;
+            bottom: 30px;
+            left: 15px;
+            right: 80px;
+            z-index: 10;
+            text-shadow: 1px 1px 5px rgba(0,0,0,0.8);
+        }
+
+        .video-info h3 {
+            font-size: 16px;
+            margin-bottom: 8px;
+        }
+
+        .video-info p {
+            font-size: 14px;
+            color: #e1e1e1;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="video-container" id="feed">
+        </div>
+
+    <script>
+        // МАССИВ ДЛЯ ВАШИХ ВИДЕО
+        // Замените пустые строки своими рабочими ссылками (например, с вашего сервера или cdn)
+        const videoData = [
+            {
+                url: "ССЫЛКА_НА_ВАШЕ_ВИДЕО_1.mp4", 
+                author: "@author_one",
+                description: "Описание первого видеоролика #тренды"
+            },
+            {
+                url: "ССЫЛКА_НА_ВАШЕ_ВИДЕО_2.mp4",
+                author: "@author_two",
+                description: "Второе крутое видео здесь! #рекомендации"
+            }
+        ];
+
+        const feed = document.getElementById('feed');
+
+        // Функция рендеринга карточек видео
+        function createVideoCard(data) {
+            const card = document.createElement('div');
+            card.className = 'video-card';
+
+            card.innerHTML = `
+                <video src="${data.url}" loop muted playsinline></video>
+                
+                <div class="side-bar">
+                    <button class="action-btn like-btn" onclick="toggleLike(this)">❤️</button>
+                    <button class="action-btn">💬</button>
+                    <button class="action-btn">↩️</button>
+                </div>
+
+                <div class="video-info">
+                    <h3>${data.author}</h3>
+                    <p>${data.description}</p>
+                </div>
+            `;
+
+            // Управление воспроизведением по клику на экран
+            const video = card.querySelector('video');
+            video.addEventListener('click', () => {
+                if (video.paused) {
+                    video.play();
+                } else {
+                    video.pause();
+                }
+            });
+
+            return card;
+        }
+
+        // Инициализация ленты
+        if(videoData.length === 0 || videoData[0].url.includes("ССЫЛКА_НА_ВАШЕ_ВИДЕО")) {
+            feed.innerHTML = `<div style="padding: 20px; text-align: center;">Лента пуста. Добавьте ссылки на видео в массив videoData внутри скрипта.</div>`;
+        } else {
+            videoData.forEach(data => {
+                feed.appendChild(createVideoCard(data));
+            });
+        }
+
+        // Логика кнопки лайка
+        function toggleLike(btn) {
+            btn.classList.toggle('liked');
+        }
+
+        // Автоплей при скролле (воспроизводится только то видео, которое видно на экране)
+        const observerOptions = {
+            root: feed,
+            properties: null,
+            threshold: 0.6
+        };
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                const video = entry.target.querySelector('video');
+                if (video) {
+                    if (entry.isIntersecting) {
+                        video.play().catch(err => console.log("Автоплей заблокирован браузером, нужен клик"));
+                    } else {
+                        video.pause();
+                        video.currentTime = 0;
+                    }
+                }
+            });
+        }, observerOptions);
+
+        document.querySelectorAll('.video-card').forEach(card => {
+            observer.observe(card);
+        });
+    </script>
+</body>
+</html>
