@@ -22,7 +22,42 @@
             overflow: hidden;
         }
 
-        /* Основной контейнер ленты */
+        /* Верхняя панель (Хедер как на YouTube) */
+        .header {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 60px;
+            background: linear-gradient(180deg, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0) 100%);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 20px;
+            z-index: 100;
+        }
+
+        .logo {
+            font-weight: bold;
+            font-size: 20px;
+            color: #ff0000; /* Красный в стиле YT */
+            text-shadow: 1px 1px 2px #000;
+        }
+
+        /* Кнопка «Добавить видео» */
+        .upload-btn {
+            background-color: #ff0000;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 14px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        }
+
+        /* Контейнер ленты */
         .video-container {
             width: 100%;
             max-width: 450px;
@@ -31,14 +66,14 @@
             position: relative;
             overflow-y: scroll;
             scroll-snap-type: y mandatory;
-            scrollbar-width: none; /* Скрытие скроллбара для Firefox */
+            scrollbar-width: none;
         }
 
         .video-container::-webkit-scrollbar {
-            display: none; /* Скрытие скроллбара для Chrome/Safari */
+            display: none;
         }
 
-        /* Секция одного видео (на весь экран) */
+        /* Карточка видео */
         .video-card {
             position: relative;
             width: 100%;
@@ -55,7 +90,7 @@
             object-fit: cover;
         }
 
-        /* Боковая панель с кнопками (Лайк, Комменты, Поделиться) */
+        /* Боковые кнопки */
         .side-bar {
             position: absolute;
             bottom: 80px;
@@ -79,18 +114,13 @@
             cursor: pointer;
             color: white;
             font-size: 20px;
-            transition: transform 0.2s;
-        }
-
-        .action-btn:active {
-            transform: scale(0.9);
         }
 
         .action-btn.liked {
-            color: #ff3b5c; /* Цвет лайка в стиле TikTok */
+            color: #ff3b5c;
         }
 
-        /* Информационная панель (Автор, описание) */
+        /* Информация о видео */
         .video-info {
             position: absolute;
             bottom: 30px;
@@ -105,106 +135,192 @@
             margin-bottom: 8px;
         }
 
-        .video-info p {
-            font-size: 14px;
-            color: #e1e1e1;
+        /* Модальное окно загрузки */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.85);
+            z-index: 200;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background: #222;
+            padding: 25px;
+            border-radius: 15px;
+            width: 90%;
+            max-width: 400px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .modal-content h2 {
+            font-size: 18px;
+            margin-bottom: 5px;
+        }
+
+        .modal-content input {
+            width: 100%;
+            padding: 10px;
+            background: #333;
+            border: 1px solid #444;
+            color: white;
+            border-radius: 5px;
+        }
+
+        .modal-buttons {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        .modal-btn {
+            padding: 8px 16px;
+            border-radius: 5px;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .btn-cancel { background: #444; color: white; }
+        .btn-submit { background: #ff0000; color: white; }
+
+        .empty-message {
+            padding: 40px 20px;
+            text-align: center;
+            margin-top: 100px;
+            color: #888;
         }
     </style>
 </head>
 <body>
 
-    <div class="video-container" id="feed">
+    <div class="header">
+        <div class="logo">YouTube Shorts ク</div>
+        <button class="upload-btn" onclick="openModal()">➕ Добавить</button>
+    </div>
+
+    <div class="video-container" id="feed"></div>
+
+    <div class="modal" id="uploadModal">
+        <div class="modal-content">
+            <h2>Добавить новое видео</h2>
+            <input type="text" id="videoUrl" placeholder="Ссылка на .mp4 файл">
+            <input type="text" id="videoAuthor" placeholder="Ваш никнейм (например, @my_channel)">
+            <input type="text" id="videoDesc" placeholder="Описание видео">
+            <div class="modal-buttons">
+                <button class="modal-btn btn-cancel" onclick="closeModal()">Отмена</button>
+                <button class="modal-btn btn-submit" onclick="saveVideo()">Опубликовать</button>
+            </div>
         </div>
+    </div>
 
     <script>
-        // МАССИВ ДЛЯ ВАШИХ ВИДЕО
-        // Замените пустые строки своими рабочими ссылками (например, с вашего сервера или cdn)
-        const videoData = [
-            {
-                url: "ССЫЛКА_НА_ВАШЕ_ВИДЕО_1.mp4", 
-                author: "@author_one",
-                description: "Описание первого видеоролика #тренды"
-            },
-            {
-                url: "ССЫЛКА_НА_ВАШЕ_ВИДЕО_2.mp4",
-                author: "@author_two",
-                description: "Второе крутое видео здесь! #рекомендации"
-            }
-        ];
-
         const feed = document.getElementById('feed');
+        const modal = document.getElementById('uploadModal');
 
-        // Функция рендеринга карточек видео
-        function createVideoCard(data) {
-            const card = document.createElement('div');
-            card.className = 'video-card';
+        // Загрузка сохраненных видео из памяти браузера (или пустой массив)
+        let videoData = JSON.parse(localStorage.getItem('myCustomVideos')) || [];
 
-            card.innerHTML = `
-                <video src="${data.url}" loop muted playsinline></video>
-                
-                <div class="side-bar">
-                    <button class="action-btn like-btn" onclick="toggleLike(this)">❤️</button>
-                    <button class="action-btn">💬</button>
-                    <button class="action-btn">↩️</button>
-                </div>
+        function renderFeed() {
+            feed.innerHTML = '';
+            
+            if (videoData.length === 0) {
+                feed.innerHTML = `<div class="empty-message">Лента пока пуста.<br>Нажмите кнопку «➕ Добавить» вверху, чтобы загрузить первое видео!</div>`;
+                return;
+            }
 
-                <div class="video-info">
-                    <h3>${data.author}</h3>
-                    <p>${data.description}</p>
-                </div>
-            `;
-
-            // Управление воспроизведением по клику на экран
-            const video = card.querySelector('video');
-            video.addEventListener('click', () => {
-                if (video.paused) {
-                    video.play();
-                } else {
-                    video.pause();
-                }
-            });
-
-            return card;
-        }
-
-        // Инициализация ленты
-        if(videoData.length === 0 || videoData[0].url.includes("ССЫЛКА_НА_ВАШЕ_ВИДЕО")) {
-            feed.innerHTML = `<div style="padding: 20px; text-align: center;">Лента пуста. Добавьте ссылки на видео в массив videoData внутри скрипта.</div>`;
-        } else {
             videoData.forEach(data => {
-                feed.appendChild(createVideoCard(data));
+                const card = document.createElement('div');
+                card.className = 'video-card';
+                card.innerHTML = `
+                    <video src="${data.url}" loop muted playsinline></video>
+                    <div class="side-bar">
+                        <button class="action-btn" onclick="this.classList.toggle('liked')">❤️</button>
+                        <button class="action-btn">💬</button>
+                        <button class="action-btn">↩️</button>
+                    </div>
+                    <div class="video-info">
+                        <h3>${data.author}</h3>
+                        <p>${data.description}</p>
+                    </div>
+                `;
+
+                // Пауза/Воспроизведение по клику
+                const video = card.querySelector('video');
+                video.addEventListener('click', () => {
+                    if (video.paused) video.play();
+                    else video.pause();
+                });
+
+                feed.appendChild(card);
             });
+
+            initObserver();
         }
 
-        // Логика кнопки лайка
-        function toggleLike(btn) {
-            btn.classList.toggle('liked');
+        // Функции модального окна
+        function openModal() { modal.style.display = 'flex'; }
+        function closeModal() { modal.style.display = 'none'; }
+
+        // Сохранение нового видеоролика
+        function saveVideo() {
+            const url = document.getElementById('videoUrl').value.trim();
+            const author = document.getElementById('videoAuthor').value.trim() || '@anonymous';
+            const description = document.getElementById('videoDesc').value.trim() || '';
+
+            if (!url) {
+                alert('Пожалуйста, введите ссылку на видеофайл!');
+                return;
+            }
+
+            // Добавляем объект в начало массива ленты
+            videoData.unshift({ url, author, description });
+            
+            // Сохраняем в LocalStorage
+            localStorage.setItem('myCustomVideos', JSON.stringify(videoData));
+
+            // Очищаем форму и закрываем окно
+            document.getElementById('videoUrl').value = '';
+            document.getElementById('videoAuthor').value = '';
+            document.getElementById('videoDesc').value = '';
+            closeModal();
+
+            // Перезапускаем ленту
+            renderFeed();
         }
 
-        // Автоплей при скролле (воспроизводится только то видео, которое видно на экране)
-        const observerOptions = {
-            root: feed,
-            properties: null,
-            threshold: 0.6
-        };
+        // Слежение за тем, какое видео сейчас на экране, чтобы включать его
+        let observer;
+        function initObserver() {
+            if (observer) observer.disconnect();
 
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                const video = entry.target.querySelector('video');
-                if (video) {
-                    if (entry.isIntersecting) {
-                        video.play().catch(err => console.log("Автоплей заблокирован браузером, нужен клик"));
-                    } else {
-                        video.pause();
-                        video.currentTime = 0;
+            const options = { root: feed, threshold: 0.6 };
+            observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    const video = entry.target.querySelector('video');
+                    if (video) {
+                        if (entry.isIntersecting) {
+                            video.play().catch(() => {});
+                        } else {
+                            video.pause();
+                            video.currentTime = 0;
+                        }
                     }
-                }
-            });
-        }, observerOptions);
+                });
+            }, options);
 
-        document.querySelectorAll('.video-card').forEach(card => {
-            observer.observe(card);
-        });
+            document.querySelectorAll('.video-card').forEach(card => observer.observe(card));
+        }
+
+        // Первичный запуск сайта
+        renderFeed();
     </script>
 </body>
 </html>
